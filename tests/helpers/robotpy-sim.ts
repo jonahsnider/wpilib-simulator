@@ -5,10 +5,8 @@ import { join } from 'node:path';
 import { createServer } from 'node:net';
 import type { WpilibVersion } from '../../src/index.ts';
 
-const ROBOTPY_VERSIONS: Record<WpilibVersion, string> = {
-	2026: '2026.2.2',
-	2027: '2027.0.0a8',
-};
+// A uv workspace with a project for each WPILib year, which pins its RobotPy version.
+const ROBOTS = new URL('../robots/', import.meta.url).pathname;
 
 export interface RobotPySim {
 	url: string;
@@ -16,29 +14,26 @@ export interface RobotPySim {
 	stop: () => Promise<void>;
 }
 
-/** Start a real RobotPy simulator running `tests/robots/robot_<version>.py` with the WebSocket server. Needs `uv`. */
+/** Start a real RobotPy simulator running `tests/robots/wpilib-<version>/robot.py` with the WebSocket server. Needs `uv`. */
 export async function startRobotPySim(version: WpilibVersion): Promise<RobotPySim> {
 	const port = await freePort();
-	const robotpy = ROBOTPY_VERSIONS[version];
-	const main = new URL(`../robots/robot_${version}.py`, import.meta.url).pathname;
+	const project = `wpilib-${version}`;
 	// The simulator writes NetworkTables and GUI settings to its working directory.
 	const cwd = await mkdtemp(join(tmpdir(), 'wpilib-simulator-'));
 	const child = spawn(
 		'uv',
 		[
 			'run',
-			'--no-project',
-			'--python',
-			'3.13',
-			'--with',
-			`robotpy==${robotpy}`,
-			'--with',
-			`robotpy-halsim-ws==${robotpy}`,
+			'--project',
+			ROBOTS,
+			'--package',
+			project,
+			'--frozen',
 			'python',
 			'-m',
 			'robotpy',
 			'--main',
-			main,
+			`${ROBOTS}${project}/robot.py`,
 			'sim',
 			'--nogui',
 			'--ws-server',

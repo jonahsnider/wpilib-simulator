@@ -1,0 +1,9 @@
+# Robot programs the tests run in RobotPy simulators, one workspace member per WPILib year.
+[tool.uv]
+required-version = "==0.13.12"
+# Conflicts between workspace members are a preview feature. required-version keeps its behavior stable.
+preview-features = ["package-conflicts"]
+conflicts = [[{ package = "wpilib-2026" }, { package = "wpilib-2027" }]]
+
+[tool.uv.workspace]
+members = ["wpilib-2026", "wpilib-2027"]

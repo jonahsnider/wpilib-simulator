@@ -124,4 +124,4 @@ WPILib's protocol docs and AsyncAPI spec lag behind the server. The client follo
 
 The types in `src/generated` come from WPILib's AsyncAPI specs in `spec/`, with patches for where they differ from the server. Run `pnpm generate` after changing the specs or `scripts/generate-types.ts`.
 
-The tests start real RobotPy simulators for 2026 and 2027, so they need [uv](https://docs.astral.sh/uv/).
+The tests start real RobotPy simulators for 2026 and 2027, so they need [uv](https://docs.astral.sh/uv/). The test robots and their RobotPy versions are a uv workspace in `tests/robots`, with a member for each WPILib year.
