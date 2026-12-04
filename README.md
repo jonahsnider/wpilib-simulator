@@ -119,9 +119,3 @@ WPILib's protocol docs and AsyncAPI spec lag behind the server. The client follo
 - 2027 sends POVs as bitmasks. The docs still describe angles, which 2026 uses. The client converts direction names to either.
 - The 2027 server sends `<leds` and `<start` where the docs list `<outputs` and `<output_port`.
 - The server's joystick echo doesn't contain the inputs it received. `getDevice('Joystick', …)` reports what this client sent instead.
-
-## Development
-
-The types in `src/generated` come from WPILib's AsyncAPI specs in `spec/`, with patches for where they differ from the server. Run `pnpm generate` after changing the specs or `scripts/generate-types.ts`.
-
-The tests start real RobotPy simulators for 2026 and 2027, so they need [uv](https://docs.astral.sh/uv/). The test robots and their RobotPy versions are a uv workspace in `tests/robots`, with a member for each WPILib year.
