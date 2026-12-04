@@ -1,0 +1,148 @@
+// Generates src/generated/*.ts from WPILib's AsyncAPI specs in spec/.
+// The specs are copied from allwpilib's simulation/halsim_ws_core/doc/wpilib-ws.yaml:
+// - spec/wpilib-ws-2026.2.2.yaml from tag v2026.2.2
+// - spec/wpilib-ws-main.yaml from main at 1451977d1908d2354c4ef6c9f593c8edf7885c01
+// The patches below fix places where a spec disagrees with what the real server sends.
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { compile, type JSONSchema } from 'json-schema-to-typescript';
+import { parse } from 'yaml';
+
+type Schema = Record<string, any>;
+
+const root = new URL('../', import.meta.url);
+
+function dataSchemas(specFile: string): Record<string, Schema> {
+	const spec = parse(readFileSync(new URL(`spec/${specFile}`, root), 'utf8'));
+	const schemas: Record<string, Schema> = spec.components.schemas;
+	const result: Record<string, Schema> = {};
+	for (const schema of Object.values(schemas)) {
+		let data: Schema = schema.properties.data;
+		if (data.$ref) {
+			// CAN types reuse another type's data, ex. `#/components/schemas/gyroData/properties/data`.
+			const name = data.$ref.split('/')[3];
+			data = schemas[name]?.properties.data ?? accelData;
+		}
+		result[schema.properties.type.const] = structuredClone(data);
+	}
+	return result;
+}
+
+// main removed the Accel type, but CANAccel still points at its data.
+const accelData: Schema = {
+	type: 'object',
+	description: 'Accelerometer data',
+	properties: {
+		'<init': { type: 'boolean', description: 'If accelerometer is initialized in the robot program' },
+		'<range': { type: 'number', description: "Desired range in G's" },
+		'>x': { type: 'number', description: "Acceleration in G's" },
+		'>y': { type: 'number', description: "Acceleration in G's" },
+		'>z': { type: 'number', description: "Acceleration in G's" },
+	},
+};
+
+function patchCommon(data: Record<string, Schema>): void {
+	// SimDevice values are booleans, numbers, or strings, not only strings.
+	data.SimDevice!.additionalProperties = { type: ['boolean', 'number', 'string'] };
+	// The server also sends "unknown" when no station is set.
+	data.DriverStation!.properties['>station'].enum = ['unknown', 'red1', 'red2', 'red3', 'blue1', 'blue2', 'blue3'];
+	// The spec's description is cut off mid-sentence.
+	data.Joystick!.properties['>povs'].description = 'One array element per POV';
+}
+
+function patch2027(data: Record<string, Schema>): void {
+	patchCommon(data);
+	const ds = data.DriverStation!.properties;
+	ds['>robotMode'].enum = [0, 1, 2, 3];
+	// Added in allwpilib#9660, after the spec was last updated.
+	ds['>opMode'] = {
+		type: 'string',
+		description:
+			'ID of the selected OpMode, as a decimal string (one of the `id` values from `<opModes`). `"0"` or an empty string selects no OpMode.',
+	};
+	ds['<opModes'] = {
+		type: 'array',
+		description: 'OpModes registered by the robot program',
+		items: {
+			type: 'object',
+			required: ['id', 'name', 'group', 'description', 'robotMode'],
+			properties: {
+				id: { type: 'string', description: 'OpMode ID, a 64-bit integer as a decimal string' },
+				name: { type: 'string' },
+				group: { type: 'string' },
+				description: { type: 'string' },
+				robotMode: { enum: [0, 1, 2, 3], description: 'Same values as `>robotMode`' },
+			},
+		},
+	};
+	// 2027 sends POVs as HAL_JoystickPOV bitmasks, not angles.
+	data.Joystick!.properties['>povs'].items = {
+		type: 'integer',
+		description: 'Bitmask of pressed directions: 0 centered, 1 up, 2 right, 4 down, 8 left',
+	};
+	// The 2027 server sends `<leds` and `<start`, not `<outputs` and `<output_port`.
+	renameKey(data.Joystick!, '<outputs', '<leds');
+	renameKey(data.AddressableLED!, '<output_port', '<start');
+	data.AddressableLED!.properties['<start'].description = 'Index of the first LED in the shared LED buffer';
+}
+
+function renameKey(data: Schema, from: string, to: string): void {
+	const properties: Schema = {};
+	for (const [key, value] of Object.entries(data.properties)) {
+		properties[key === from ? to : key] = value;
+	}
+	data.properties = properties;
+}
+
+// Wrap keys like >robotMode in backticks and replace -> arrows, so TSDoc doesn't read them as HTML.
+function quoteKeys(schema: unknown): void {
+	if (typeof schema !== 'object' || schema === null) {
+		return;
+	}
+	for (const [key, value] of Object.entries(schema)) {
+		if (key === 'description' && typeof value === 'string') {
+			(schema as Schema)[key] = value.replaceAll(/(?<![`\w])(<>|<|>)([a-z]\w*)/g, '`$1$2`').replaceAll(' -> ', ' → ');
+		} else {
+			quoteKeys(value);
+		}
+	}
+}
+
+async function generate(name: string, data: Record<string, Schema>, description: string): Promise<string> {
+	quoteKeys(data);
+	const schema: JSONSchema = {
+		title: name,
+		description,
+		type: 'object',
+		properties: data,
+		required: Object.keys(data),
+		additionalProperties: false,
+	};
+	return compile(schema, name, {
+		bannerComment: '// Generated by scripts/generate-types.ts. Do not edit by hand.',
+		additionalProperties: false,
+		format: false,
+	});
+}
+
+const data2026 = dataSchemas('wpilib-ws-2026.2.2.yaml');
+patchCommon(data2026);
+const data2027 = dataSchemas('wpilib-ws-main.yaml');
+patch2027(data2027);
+
+mkdirSync(new URL('src/generated', root), { recursive: true });
+writeFileSync(
+	new URL('src/generated/wpilib-2026.ts', root),
+	await generate(
+		'Wpilib2026DataMap',
+		data2026,
+		'Data for each message type sent by a WPILib 2026 simulator, keyed by the message `type`.',
+	),
+);
+writeFileSync(
+	new URL('src/generated/wpilib-2027.ts', root),
+	await generate(
+		'Wpilib2027DataMap',
+		data2027,
+		'Data for each message type sent by a WPILib 2027 simulator, keyed by the message `type`.',
+	),
+);

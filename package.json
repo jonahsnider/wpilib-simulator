@@ -1,0 +1,69 @@
+{
+	"name": "wpilib-simulator",
+	"version": "0.0.0",
+	"description": "Drive a simulated WPILib robot over the simulator's WebSocket API from TypeScript and JavaScript",
+	"keywords": [
+		"frc",
+		"halsim",
+		"robotics",
+		"simulation",
+		"websocket",
+		"wpilib"
+	],
+	"homepage": "https://github.com/jonahsnider/wpilib-simulator#readme",
+	"bugs": {
+		"url": "https://github.com/jonahsnider/wpilib-simulator/issues"
+	},
+	"license": "MIT",
+	"author": {
+		"name": "Jonah Snider",
+		"email": "jonah@jonahsnider.com",
+		"url": "https://jonahsnider.com"
+	},
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/jonahsnider/wpilib-simulator.git"
+	},
+	"files": [
+		"dist"
+	],
+	"type": "module",
+	"exports": {
+		".": "./dist/index.mjs",
+		"./package.json": "./package.json"
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"scripts": {
+		"api:check": "api-extractor run",
+		"api:update": "api-extractor run --local",
+		"build": "vp pack",
+		"check": "vp check",
+		"dev": "vp pack --watch",
+		"generate": "node scripts/generate-types.ts && vp fmt src/generated",
+		"prepare": "vp config",
+		"prepublishOnly": "pnpm build && pnpm api:check",
+		"test": "vp test run"
+	},
+	"dependencies": {
+		"emittery": "2.2.0"
+	},
+	"devDependencies": {
+		"@microsoft/api-extractor": "7.60.1",
+		"@types/node": "26.6.11",
+		"@typescript/native-preview": "7.0.0-dev.20260707.2",
+		"json-schema-to-typescript": "16.0.0",
+		"typescript": "7.0.2",
+		"vite-plus": "catalog:",
+		"yaml": "2.9.1"
+	},
+	"devEngines": {
+		"runtime": {
+			"name": "node",
+			"version": "26.x"
+		}
+	},
+	"packageManager": "pnpm@12.26.0",
+	"tsdocMetadata": "./dist/tsdoc-metadata.json"
+}
