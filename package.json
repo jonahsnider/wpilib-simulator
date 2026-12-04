@@ -1,6 +1,6 @@
 {
 	"name": "wpilib-simulator",
-	"version": "0.0.0",
+	"version": "1.0.0",
 	"description": "Drive a simulated WPILib robot over the simulator's WebSocket API from TypeScript and JavaScript",
 	"keywords": [
 		"frc",
