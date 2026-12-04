@@ -159,6 +159,8 @@ export class SimClient implements AsyncDisposable {
 		let error: unknown;
 		socket.addEventListener('error', (event) => {
 			error ??= 'error' in event ? event.error : undefined;
+			// Node 22 doesn't close a connection that fails to open, so reject here too.
+			this.#ready.reject(error ?? new Error("The connection couldn't open"));
 		});
 		socket.addEventListener('message', (event) => this.#handleMessage(event.data));
 		socket.addEventListener('close', (event) => {
@@ -249,7 +251,10 @@ export class SimClient implements AsyncDisposable {
 		this.#queueDriverStation({ '>station': station });
 	}
 
-	/** Set the match time in seconds. The simulator counts it down while the robot is enabled; -1 means no match. */
+	/**
+	 * Set the match time in seconds; -1 means no match. Only the simulation GUI counts it down while the robot is
+	 * enabled. Without the GUI, it stays at this value.
+	 */
 	setMatchTime(seconds: number): void {
 		this.#queueDriverStation({ '>match_time': seconds });
 	}

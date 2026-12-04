@@ -10,6 +10,8 @@ export default defineConfig({
 	pack: {
 		entry: ['src/index.ts', 'src/cli.ts'],
 		format: ['esm'],
+		// The README promises Node.js 22+, which can't parse `await using`, so the build lowers it.
+		target: 'node22',
 		dts: { generator: 'tsgo' },
 		// Effect's JSDoc is about half of the CLI bundle. Types and their docs ship in the .d.mts files.
 		outputOptions: { comments: { jsdoc: false } },
