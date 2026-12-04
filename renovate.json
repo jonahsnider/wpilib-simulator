@@ -1,4 +1,22 @@
 {
 	"$schema": "https://docs.renovatebot.com/renovate-schema.json",
-	"extends": ["github>jonahsnider/renovate-config"]
+	"extends": ["github>jonahsnider/renovate-config"],
+	"description": "config:recommended ignores tests/, which holds the RobotPy test robots",
+	"ignorePaths": ["**/node_modules/**"],
+	"packageRules": [
+		{
+			"description": "Keep robotpy-halsim-ws on the same version as robotpy",
+			"groupName": "robotpy",
+			"matchPackageNames": ["robotpy", "robotpy-halsim-ws"]
+		},
+		{
+			"description": "Each test robot runs one WPILib year",
+			"matchFileNames": ["tests/robots/wpilib-2026/pyproject.toml"],
+			"allowedVersions": "<2027"
+		},
+		{
+			"matchFileNames": ["tests/robots/wpilib-2027/pyproject.toml"],
+			"allowedVersions": "<2028"
+		}
+	]
 }

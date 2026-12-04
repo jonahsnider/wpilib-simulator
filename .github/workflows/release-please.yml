@@ -32,6 +32,8 @@ jobs:
       - name: Setup uv
         if: ${{ steps.release.outputs.release_created == 'true' }}
         uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version-file: .tool-versions
       - name: Lint and test
         if: ${{ steps.release.outputs.release_created == 'true' }}
         run: vp check && vp test run

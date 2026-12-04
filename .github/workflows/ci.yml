@@ -19,7 +19,7 @@ jobs:
       - name: Setup uv
         uses: astral-sh/setup-uv@v10.4.2
         with:
-          version-file: tests/robots/pyproject.toml
+          version-file: .tool-versions
           enable-cache: true
           cache-dependency-glob: tests/robots/uv.lock
       - name: Build package
