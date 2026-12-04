@@ -6,7 +6,9 @@ license: MIT
 
 # Debug a robot in simulation
 
-The `wpilib-simulator` CLI talks to a running robot simulation over its WebSocket server (`halsim_ws_server`). Each command connects, does one thing, and exits. Run it with `npx wpilib-simulator <command>`, and run `npx wpilib-simulator <command> --help` for its flags.
+The `wpilib-simulator` CLI talks to a running robot simulation over its WebSocket server (`halsim_ws_server`). Each command connects, does one thing, and exits. Run `wpilib-simulator <command> --help` to see its flags.
+
+Use the globally installed `wpilib-simulator` if available, or run `npx wpilib-simulator` otherwise.
 
 ## Start the simulation
 
@@ -20,11 +22,11 @@ Turn off the simulation GUI, because it overwrites joystick inputs. The server l
 ## Drive the robot
 
 ```sh
-npx wpilib-simulator status
-npx wpilib-simulator enable --mode autonomous
-npx wpilib-simulator wait DIO 0 '<>value' --until true --timeout 5
-npx wpilib-simulator watch --type PWM --duration 3
-npx wpilib-simulator disable
+wpilib-simulator status
+wpilib-simulator enable --mode autonomous
+wpilib-simulator wait DIO 0 '<>value' --until true --timeout 5
+wpilib-simulator watch --type PWM --duration 3
+wpilib-simulator disable
 ```
 
 - Check the state
