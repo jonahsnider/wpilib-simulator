@@ -36,7 +36,7 @@ jobs:
           version-file: .tool-versions
       - name: Lint and test
         if: ${{ steps.release.outputs.release_created == 'true' }}
-        run: vp check && vp test run
+        run: vp run build && vp check && vp test run
       - name: Publish to npm
         if: ${{ steps.release.outputs.release_created == 'true' }}
         run: pnpm publish --provenance --access public --no-git-checks --publish-wait-timeout 600000
