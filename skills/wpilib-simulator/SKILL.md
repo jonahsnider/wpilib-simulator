@@ -49,7 +49,7 @@ npx wpilib-simulator disable
 - Quote device names and keys in the shell: `<` and `>` are redirections, and names like `Gyro:Pigeon2[1]` contain glob characters.
 - The robot keeps its state between commands. `enable` leaves it enabled and `joystick` leaves its inputs set, so run `disable` and clear joysticks when you finish or before you hand the simulation back.
 - The simulator accepts one client at a time. Don't keep `watch` running in the background while you run other commands; a command fails with "Another client is connected" after retrying for 3 seconds.
-- The simulator reports the match time as -1 while the robot is disabled.
+- The simulator reports the match time as -1 while the robot is disabled. Without the simulation GUI, it doesn't count down: `ds --match-time 15` stays at 15 until you set it again.
 - `get Joystick 0` doesn't show the inputs you sent, because the server's echo leaves them out. Check what robot code did with them instead.
 - OpModes need WPILib 2027 with [allwpilib#9660](https://github.com/wpilibsuite/allwpilib/pull/9660). In 2026, set the robot mode with `enable --mode`.
 

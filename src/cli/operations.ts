@@ -296,7 +296,7 @@ const ds = operation({
 		station: optional(Station, 'Alliance station'),
 		matchTime: optional(
 			Schema.Finite,
-			'Match time in seconds. The simulator counts it down while the robot is enabled; -1 means no match',
+			'Match time in seconds; -1 means no match. Only the simulation GUI counts it down while the robot is enabled. Without the GUI, it stays at this value',
 		),
 		gameData: optional(Schema.String, 'Game-specific message'),
 		fms: optional(Schema.Boolean, 'Whether the Driver Station reports an FMS connection'),
@@ -419,7 +419,7 @@ const wait = operation({
 
 const watch = operation({
 	name: 'watch',
-	description: `Watch the changes the simulator reports for a while. Collects up to ${MAX_WATCH_MESSAGES} messages`,
+	description: `Watch the changes the simulator reports for a while. The CLI prints every change as it arrives; the MCP tool returns up to ${MAX_WATCH_MESSAGES}`,
 	readOnly: true,
 	parameters: {
 		type: optional(Schema.String, 'Only watch devices with this message type, ex. PWM'),
