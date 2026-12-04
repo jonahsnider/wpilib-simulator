@@ -1,12 +1,14 @@
 # wpilib-simulator
 
-Control a simulated WPILib robot from JavaScript or TypeScript. The client connects to the simulator's WebSocket server (`halsim_ws_server`), so you can enable the robot, set its mode and OpMode, send joystick inputs, and read simulated devices.
+Control a simulated WPILib robot from JavaScript or TypeScript, the command line, or via MCP. The package connects to the simulator's WebSocket server (`halsim_ws_server`), so you can enable the robot, set its mode and OpMode, send joystick inputs, and read simulated devices.
 
-The ESM package runs anywhere with a global `WebSocket`: browsers, Node.js 22+, Bun, and Deno. It supports WPILib 2026 and 2027. The next major version drops 2026.
+It ships a library, a `wpilib-simulator` CLI, an MCP server, and an agent skill. It supports WPILib 2026 and 2027 (2026 support will be removed in Jan 2027).
 
 ```sh
 pnpm add wpilib-simulator
 ```
+
+The ESM library runs anywhere with a global `WebSocket`: browsers, Node.js 22+, Bun, and Deno. The CLI and MCP server need Node.js 22+.
 
 ## How-to guides
 
@@ -73,31 +75,60 @@ client.send('AI', '0', { '>voltage': 2.5 });
 client.send('SimDevice', 'Gyro:Pigeon2[1]', { '>yaw': 90 });
 ```
 
+### Drive the simulator from the command line
+
+```sh
+npx wpilib-simulator status
+npx wpilib-simulator enable --mode autonomous
+npx wpilib-simulator joystick 0 --axes 0,-0.5 --buttons 1,0 --povs up
+npx wpilib-simulator wait DIO 0 '<>value' --until true
+npx wpilib-simulator disable
+```
+
+Quote data keys in the shell, since `<` and `>` are redirections. Add `--json` to any command for JSON output.
+
+### Connect an agent with MCP
+
+Add the server to your agent's MCP configuration:
+
+```json
+{
+	"mcpServers": {
+		"wpilib-simulator": { "command": "npx", "args": ["-y", "wpilib-simulator", "mcp"] }
+	}
+}
+```
+
+Pass `--url` after `mcp` when the simulator isn't at `ws://localhost:3300/wpilibws`.
+
+### Install the agent skill
+
+The skill at `skills/wpilib-simulator/SKILL.md` teaches agents to start a simulation, drive it with the CLI, and analyze the run's log with [wpilog-parser](https://github.com/jonahsnider/wpilog-parser).
+
+```sh
+# https://skills.sh/
+npx skills add jonahsnider/wpilib-simulator
+```
+
+With [pnpm 12.11.0 or later](https://pnpm.io/agent-skills), install the package and run `pnpm approve` to approve its skill.
+
 ## Reference
 
-### `SimClient`
+An [API report](etc/wpilib-simulator.api.md) is generated from the source automatically. For the CLI, run `npx wpilib-simulator --help`, or `--help` after a command.
 
-| Member                                                                                                                                | Description                                                                                               |
-| ------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `SimClient.connect({ url, disableOnClose })`                                                                                          | Connects and resolves once the simulator sends its initial state. `disableOnClose` defaults to `true`.    |
-| `wpilibVersion`                                                                                                                       | `2026` or `2027`, detected on connect.                                                                    |
-| `devices`, `getDevice(type, device)`                                                                                                  | Latest data for every device the simulator reports.                                                       |
-| `events`                                                                                                                              | Read-only [Emittery](https://github.com/sindresorhus/emittery) emitter with `message` and `close` events. |
-| `setEnabled`, `setRobotMode`, `setOpMode`, `setEStop`, `setFmsAttached`, `setDsAttached`, `setStation`, `setMatchTime`, `setGameData` | Driver Station inputs. `setOpMode` throws on 2026.                                                        |
-| `setJoystick(index, { axes, buttons, povs })`                                                                                         | Joystick inputs for indexes 0 to 5.                                                                       |
-| `send(type, device, data)`                                                                                                            | Sends one message right away.                                                                             |
-| `close()`, `closed`                                                                                                                   | Closes the connection, disabling the robot first if `disableOnClose` is set. `closed` settles on close.   |
+### CLI and MCP behavior
 
-See the [API report](etc/wpilib-simulator.api.md) for every exported type.
+- Each command connects, does its work, and disconnects. Commands don't disable the robot when they exit, so the robot stays enabled until you run `disable`.
+- When another client is connected, a command retries for 3 seconds before failing, so short commands can run back to back.
+- Every command takes `--url`, which defaults to `ws://localhost:3300/wpilibws`, and `--json`. `watch --json` prints one JSON object per line.
+- `devices` decides whether a solenoid is initialized from its PCM, since the server doesn't send `<init` for solenoids.
+- The MCP server has tools for the all CLI commands (excluding `mcp`), with the same parameters in camelCase. It connects to the URL passed to `mcp --url`, and `watch` returns up to 1,000 messages.
 
-### Behavior
+### Errors
 
-- Driver Station and joystick setters called in the same microtask are sent together, followed by `>new_data`.
-- POVs are direction names, ex. `'up'` or `'left-down'`.
-- Buttons are indexed from 0 on the wire. Index 0 is button 0 in 2027 and button 1 in 2026.
-- `devices` includes ports robot code hasn't initialized (`"<init": false`).
-- A device's data object is replaced, not mutated, when it changes.
-- Listeners run on a later microtask than the message that triggered them.
+Errors are [nostics](https://nostics.dev) `Diagnostic`s, which extend `Error`. `name` is a stable code, `message` says what went wrong, and `fix` says what to do. Check `name` rather than `message`, since messages can change. [`src/diagnostics.ts`](src/diagnostics.ts) lists every code: `SIM_C` codes come from `SimClient`, and `SIM_L` codes from the CLI and MCP server.
+
+A failed command prints the error on stderr and exits with code 1. With `--json`, it prints `{"error": {"code", "message", "fix", "data"}}` instead. MCP tools return the same object with `isError: true`. Errors in the command line itself, such as an unknown flag, come from the CLI framework without a code, and print the command's help.
 
 ### Limitations
 
@@ -105,12 +136,15 @@ See the [API report](etc/wpilib-simulator.api.md) for every exported type.
 - The client doesn't reconnect. Connect again after the simulator restarts.
 - While a real Driver Station is connected through `halsim_ds_socket`, the simulator ignores Driver Station and joystick inputs.
 - The simulator doesn't send the Driver Station display output (`HAL_WriteDisplayAnsi`).
+- The simulator doesn't report game data back, so the Driver Station device never has `>game_data`.
 
 ## Explanation
 
 ### Why `close()` disables the robot
 
 The simulator keeps its state when a client disconnects, so a robot enabled by a closed app stays enabled. A real Driver Station disables the robot when its connection drops, and `close()` does the same. It can't help if the process exits without calling `close()`.
+
+CLI commands work the other way: each one disconnects as soon as it finishes, so disabling on exit would undo `enable`.
 
 ### Where the client differs from the protocol docs
 

@@ -8,10 +8,17 @@ export default defineConfig({
 		hookTimeout: 180_000,
 	},
 	pack: {
-		entry: ['src/index.ts'],
+		entry: ['src/index.ts', 'src/cli.ts'],
 		format: ['esm'],
 		dts: { generator: 'tsgo' },
-		exports: true,
+		// Effect's JSDoc is about half of the CLI bundle. Types and their docs ship in the .d.mts files.
+		outputOptions: { comments: { jsdoc: false } },
+		// The CLI bundles Effect, so the library depends only on Emittery.
+		deps: { onlyBundle: ['effect', '@effect/platform-node', '@effect/platform-node-shared'] },
+		exports: {
+			bin: { 'wpilib-simulator': './src/cli.ts' },
+			exclude: ['cli'],
+		},
 	},
 	staged: {
 		'*': 'vp check --fix',

@@ -1,4 +1,5 @@
 import Emittery, { type ReadonlyEmittery } from 'emittery';
+import { diagnostics } from './diagnostics.ts';
 import type { Wpilib2026DataMap } from './generated/wpilib-2026.ts';
 import type { Wpilib2027DataMap } from './generated/wpilib-2027.ts';
 
@@ -82,6 +83,9 @@ export interface JoystickInputs {
 }
 
 const DEFAULT_URL = 'ws://localhost:3300/wpilibws';
+// The server sends every device's initial state in one burst, but not the Driver Station first.
+// connect() resolves once no new device has appeared for this long.
+const INITIAL_STATE_SETTLE_MS = 50;
 const MAX_JOYSTICKS = 6;
 const ROBOT_MODES = { autonomous: 1, teleoperated: 2, utility: 3 } as const;
 // [2027 HAL_JoystickPOV bitmask, 2026 angle in degrees]
@@ -107,21 +111,25 @@ type JoystickWireInputs = { '>axes': number[]; '>buttons': boolean[]; '>povs': n
  * so robot code sees them at once.
  */
 export class SimClient implements AsyncDisposable {
-	/** Connect to a simulator. Resolves once the simulator has sent its initial Driver Station state. */
+	/** Connect to a simulator. Resolves once the simulator has sent the initial state of every device. */
 	static async connect(options: SimClientOptions = {}): Promise<SimClient> {
 		const url = options.url ?? DEFAULT_URL;
-		const client = new SimClient(new WebSocket(url), options.disableOnClose ?? true);
+		let socket: WebSocket;
+		try {
+			socket = new WebSocket(url);
+		} catch (cause) {
+			throw diagnostics.SIM_C0006({ url, cause });
+		}
+		const client = new SimClient(socket, options.disableOnClose ?? true);
 		try {
 			await client.#ready.promise;
-		} catch {
-			throw new Error(
-				`Couldn't connect to ${url}. Check that the simulator is running with the WebSocket server, and that no other client is connected, since the server allows one at a time.`,
-			);
+		} catch (cause) {
+			throw diagnostics.SIM_C0001({ url, cause });
 		}
 		return client;
 	}
 
-	/** Events for messages from the simulator and for the connection closing. */
+	/** Events for messages from the simulator and for the connection closing. Listeners run on a later microtask. */
 	readonly events: ReadonlyEmittery<SimClientEvents>;
 	/** Settles when the connection closes. */
 	readonly closed: Promise<SimCloseInfo>;
@@ -137,6 +145,8 @@ export class SimClient implements AsyncDisposable {
 	#flushScheduled = false;
 	#closing = false;
 	#version: WpilibVersion | undefined;
+	#settleTimer: ReturnType<typeof setTimeout> | undefined;
+	#settled = false;
 
 	private constructor(socket: WebSocket, disableOnClose: boolean) {
 		this.#socket = socket;
@@ -145,11 +155,17 @@ export class SimClient implements AsyncDisposable {
 
 		const closed = Promise.withResolvers<SimCloseInfo>();
 		this.closed = closed.promise;
+		// Bun and Deno say why a connection failed, ex. the HTTP 409 for a second client. Node's error is empty.
+		let error: unknown;
+		socket.addEventListener('error', (event) => {
+			error ??= 'error' in event ? event.error : undefined;
+		});
 		socket.addEventListener('message', (event) => this.#handleMessage(event.data));
 		socket.addEventListener('close', (event) => {
 			this.#closing = true;
+			clearTimeout(this.#settleTimer);
 			const info = { code: event.code, reason: event.reason };
-			this.#ready.reject(new Error('The connection closed'));
+			this.#ready.reject(error ?? new Error(`The connection closed with code ${event.code}`));
 			closed.resolve(info);
 			this.#emit('close', info);
 		});
@@ -198,14 +214,18 @@ export class SimClient implements AsyncDisposable {
 
 	/**
 	 * Select an OpMode by its ID from the `<opModes` list, or `''` for none. Only WPILib 2027 has OpModes.
-	 * When the ID is in the list, this also sets the robot mode to the OpMode's, since robot code
-	 * only sees an OpMode that matches the current robot mode.
+	 * This also sets the robot mode to the OpMode's, since robot code only sees an OpMode that matches
+	 * the current robot mode. Simulators that don't send `<opModes` accept any ID.
 	 */
 	setOpMode(id: string): void {
 		if (this.wpilibVersion !== 2027) {
-			throw new Error('OpModes require WPILib 2027');
+			throw diagnostics.SIM_C0003({ version: this.wpilibVersion });
 		}
-		const opMode = this.getDevice('DriverStation', '')?.['<opModes']?.find((option) => option.id === id);
+		const options = this.getDevice('DriverStation', '')?.['<opModes'];
+		const opMode = options?.find((option) => option.id === id);
+		if (options && !opMode && id !== '' && id !== '0') {
+			throw diagnostics.SIM_C0005({ id, available: options.map((option) => option.id) });
+		}
 		this.#queueDriverStation(opMode ? { '>opMode': id, '>robotMode': opMode.robotMode } : { '>opMode': id });
 	}
 
@@ -245,7 +265,7 @@ export class SimClient implements AsyncDisposable {
 	 */
 	setJoystick(index: number, inputs: JoystickInputs): void {
 		if (!Number.isInteger(index) || index < 0 || index >= MAX_JOYSTICKS) {
-			throw new RangeError(`Joystick index must be an integer from 0 to ${MAX_JOYSTICKS - 1}`);
+			throw diagnostics.SIM_C0004({ index });
 		}
 		const device = String(index);
 		const next = { ...(this.#joystickInputs.get(device) ?? { '>axes': [], '>buttons': [], '>povs': [] }) };
@@ -286,13 +306,20 @@ export class SimClient implements AsyncDisposable {
 		// The initial Driver Station state includes `>autonomous`. 2027 sends `>robotMode` with it.
 		if (this.#version === undefined && message.type === 'DriverStation' && '>autonomous' in message.data) {
 			this.#version = '>robotMode' in message.data ? 2027 : 2026;
-			this.#ready.resolve();
 		}
-		this.#merge(message);
+		const isNewDevice = this.#merge(message);
+		if (!this.#settled && this.#version !== undefined && (isNewDevice || this.#settleTimer === undefined)) {
+			clearTimeout(this.#settleTimer);
+			this.#settleTimer = setTimeout(() => {
+				this.#settled = true;
+				this.#ready.resolve();
+			}, INITIAL_STATE_SETTLE_MS);
+		}
 		this.#emit('message', message);
 	}
 
-	#merge({ type, device, data }: SimMessage): void {
+	/** Returns whether the message is the first from its device. */
+	#merge({ type, device, data }: SimMessage): boolean {
 		let devices = this.#devices.get(type);
 		if (!devices) {
 			devices = new Map();
@@ -316,6 +343,7 @@ export class SimClient implements AsyncDisposable {
 		if (next || !previous) {
 			devices.set(device, next ?? {});
 		}
+		return !previous;
 	}
 
 	#emit<K extends keyof SimClientEvents>(event: K, data: SimClientEvents[K]): void {
@@ -355,7 +383,7 @@ export class SimClient implements AsyncDisposable {
 
 	#assertOpen(): void {
 		if (this.#closing) {
-			throw new Error('The client is closed');
+			throw diagnostics.SIM_C0002();
 		}
 	}
 }

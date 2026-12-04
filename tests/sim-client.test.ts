@@ -44,7 +44,8 @@ describe.each([2026, 2027] as const)('WPILib %i', (version) => {
 		expect(client.getDevice('DriverStation', '')?.['>enabled']).toBe(false);
 		// Ports robot code never initialized are reported too.
 		expect(client.getDevice('AI', '0')?.['<init']).toBe(false);
-		await expectProbe(client, '<enabled', false);
+		// The server sends SimDevices after the Driver Station, so this checks connect() waited for them.
+		expect(probe(client, '<enabled')).toBe(false);
 	});
 
 	test('enables the robot in each robot mode', async () => {
@@ -113,7 +114,7 @@ describe.each([2026, 2027] as const)('WPILib %i', (version) => {
 		const disableOnClose = await SimClient.connect({ url });
 		await expectProbe(disableOnClose, '<enabled', true);
 		await disableOnClose.close();
-		expect(() => disableOnClose.setEnabled(true)).toThrow('The client is closed');
+		expect(() => disableOnClose.setEnabled(true)).toThrow(expect.objectContaining({ name: 'SIM_C0002' }));
 
 		await using client = await SimClient.connect({ url });
 		expect(client.getDevice('DriverStation', '')?.['>enabled']).toBe(false);
@@ -123,13 +124,13 @@ describe.each([2026, 2027] as const)('WPILib %i', (version) => {
 	test.runIf(version === 2026)('rejects OpModes', async () => {
 		await using client = await SimClient.connect({ url });
 
-		expect(() => client.setOpMode('1')).toThrow('OpModes require WPILib 2027');
+		expect(() => client.setOpMode('1')).toThrow(expect.objectContaining({ name: 'SIM_C0003' }));
 	});
 
 	test('rejects a second client', async () => {
 		await using client = await SimClient.connect({ url });
 
-		await expect(SimClient.connect({ url })).rejects.toThrow('no other client is connected');
+		await expect(SimClient.connect({ url })).rejects.toMatchObject({ name: 'SIM_C0001', cause: expect.any(Error) });
 		expect(client.getDevice('DriverStation', '')).toBeDefined();
 	});
 });

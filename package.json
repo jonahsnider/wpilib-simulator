@@ -24,8 +24,12 @@
 		"type": "git",
 		"url": "git+https://github.com/jonahsnider/wpilib-simulator.git"
 	},
+	"bin": {
+		"wpilib-simulator": "./dist/cli.mjs"
+	},
 	"files": [
-		"dist"
+		"dist",
+		"skills"
 	],
 	"type": "module",
 	"exports": {
@@ -44,15 +48,19 @@
 		"generate": "node scripts/generate-types.ts && vp fmt src/generated",
 		"prepare": "vp config",
 		"prepublishOnly": "pnpm build && pnpm api:check",
+		"start": "node ./src/cli.ts",
 		"test": "vp test run"
 	},
 	"dependencies": {
-		"emittery": "2.2.0"
+		"emittery": "2.2.0",
+		"nostics": "1.4.0"
 	},
 	"devDependencies": {
+		"@effect/platform-node": "4.2.0",
 		"@microsoft/api-extractor": "7.60.1",
 		"@types/node": "26.6.11",
 		"@typescript/native-preview": "7.0.0-dev.20260707.2",
+		"effect": "4.2.0",
 		"json-schema-to-typescript": "16.0.0",
 		"typescript": "7.0.2",
 		"vite-plus": "catalog:",
@@ -65,5 +73,10 @@
 		}
 	},
 	"packageManager": "pnpm@12.26.0",
+	"inlinedDependencies": {
+		"@effect/platform-node": "4.2.0",
+		"@effect/platform-node-shared": "4.2.0",
+		"effect": "4.2.0"
+	},
 	"tsdocMetadata": "./dist/tsdoc-metadata.json"
 }
