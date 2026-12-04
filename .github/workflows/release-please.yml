@@ -4,6 +4,12 @@ on:
   push:
     branches:
       - main
+  # Publishes an existing release tag, for when publishing failed after Release Please created the release.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to publish, such as v1.0.0
+        required: true
 
 permissions:
   contents: write
@@ -12,31 +18,37 @@ permissions:
 
 jobs:
   release-please:
-    timeout-minutes: 15
+    if: ${{ github.event_name == 'push' }}
+    timeout-minutes: 5
     runs-on: ubuntu-latest
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
     steps:
       - name: Run Release Please
         uses: googleapis/release-please-action@v5.0.0
         id: release
         with:
           release-type: node
+  publish:
+    needs: release-please
+    if: ${{ !cancelled() && (needs.release-please.outputs.release_created == 'true' || github.event_name == 'workflow_dispatch') }}
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    steps:
       - name: Checkout Git repository
-        if: ${{ steps.release.outputs.release_created == 'true' }}
         uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ inputs.tag }}
       - name: Setup Vite+
-        if: ${{ steps.release.outputs.release_created == 'true' }}
         uses: voidzero-dev/setup-vp@v1.22.0
         with:
           cache: true
           registry-url: 'https://registry.npmjs.org'
       - name: Setup uv
-        if: ${{ steps.release.outputs.release_created == 'true' }}
         uses: astral-sh/setup-uv@v10.4.2
         with:
           version-file: .tool-versions
       - name: Lint and test
-        if: ${{ steps.release.outputs.release_created == 'true' }}
         run: vp run build && vp check && vp test run
       - name: Publish to npm
-        if: ${{ steps.release.outputs.release_created == 'true' }}
         run: pnpm publish --provenance --access public --no-git-checks --publish-wait-timeout 600000
