@@ -40,7 +40,7 @@ jobs:
         with:
           ref: ${{ inputs.tag }}
       - name: Setup Vite+
-        uses: voidzero-dev/setup-vp@v1.22.0
+        uses: voidzero-dev/setup-vp@v1.22.1
         with:
           cache: true
           registry-url: 'https://registry.npmjs.org'
