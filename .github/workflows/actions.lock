@@ -14,7 +14,7 @@ workflows:
     '.github/workflows/release-please.yml':
         - 'actions/checkout@v7.0.1'
         - 'astral-sh/setup-uv@v10.4.2'
-        - 'googleapis/release-please-action@v5.0.1'
+        - 'googleapis/release-please-action@v5.0.2'
         - 'voidzero-dev/setup-vp@v1.22.1'
 dependencies:
     'actions/checkout@v7.0.1':
@@ -32,9 +32,9 @@ dependencies:
         commit: 'sha1-c5b2d67aa2274e7b5a18224e8171550871fc7e4a'
         owner_id: 114818642
         repo_id: 544055925
-    'googleapis/release-please-action@v5.0.1':
-        ref: 'v5.0.1'
-        commit: 'sha1-21a2b05a5faf3c5fea4996318c611f7d506ce848'
+    'googleapis/release-please-action@v5.0.2':
+        ref: 'v5.0.2'
+        commit: 'sha1-668c1de704f17c706ec89857d41bc761a4835d9a'
         owner_id: 16785467
         repo_id: 262236530
     'voidzero-dev/setup-vp@v1.22.1':
