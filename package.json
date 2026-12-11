@@ -72,7 +72,7 @@
 			"version": "26.x"
 		}
 	},
-	"packageManager": "pnpm@12.28.0",
+	"packageManager": "pnpm@12.29.0",
 	"inlinedDependencies": {
 		"@effect/platform-node": "4.2.1",
 		"@effect/platform-node-shared": "4.2.1",
