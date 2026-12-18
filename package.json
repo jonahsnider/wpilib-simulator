@@ -62,7 +62,7 @@
 		"@typescript/native-preview": "7.0.0-dev.20260707.2",
 		"effect": "4.2.1",
 		"json-schema-to-typescript": "16.0.0",
-		"typescript": "7.0.2",
+		"typescript": "7.1.2",
 		"vite-plus": "catalog:",
 		"yaml": "2.9.1"
 	},
