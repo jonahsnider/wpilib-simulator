@@ -1,5 +1,5 @@
 [project]
 name = "wpilib-2027"
 version = "0.0.0"
-requires-python = "==3.13.*"
+requires-python = "==3.15.*"
 dependencies = ["robotpy==2027.0.0a8", "robotpy-halsim-ws==2027.0.0a8"]
