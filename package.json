@@ -74,8 +74,8 @@
 	},
 	"packageManager": "pnpm@12.30.1",
 	"inlinedDependencies": {
-		"@effect/platform-node": "4.2.1",
-		"@effect/platform-node-shared": "4.2.1",
+		"@effect/platform-node": "4.2.2",
+		"@effect/platform-node-shared": "4.2.2",
 		"effect": "4.2.1"
 	},
 	"tsdocMetadata": "./dist/tsdoc-metadata.json"
