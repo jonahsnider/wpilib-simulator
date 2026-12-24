@@ -76,7 +76,7 @@
 	"inlinedDependencies": {
 		"@effect/platform-node": "4.2.2",
 		"@effect/platform-node-shared": "4.2.2",
-		"effect": "4.2.1"
+		"effect": "4.2.2"
 	},
 	"tsdocMetadata": "./dist/tsdoc-metadata.json"
 }
