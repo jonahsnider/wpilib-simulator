@@ -75,6 +75,27 @@ client.send('AI', '0', { '>voltage': 2.5 });
 client.send('SimDevice', 'Gyro:Pigeon2[1]', { '>yaw': 90 });
 ```
 
+### Run multiple Java simulations
+
+In a GradleRIO robot project, start a session for each task. For a multi-project build, run these commands in the robot subproject.
+
+```sh
+npx wpilib-simulator --session physics start
+npx wpilib-simulator -s=drive start
+npx wpilib-simulator list
+npx wpilib-simulator -s physics enable --mode autonomous
+npx wpilib-simulator --session physics stop
+npx wpilib-simulator -s drive stop
+```
+
+Each session runs in the background with its own NetworkTables and HALSim ports and a temporary NetworkTables file. Persistent values start empty and are deleted when the session stops. The CLI configures Gradle for that run without editing the project. Robot code still shares the project's working directory. Use separate worktrees if your robot writes to fixed paths.
+
+Set `WPILIB_SIMULATOR_SESSION=physics` in an agent's environment to select its session. An explicit `--session` or `-s` overrides the variable. Without either, commands use the project's `default` session if one is running. Use `list --all` to include other projects and worktrees.
+
+For a JavaScript client, pass a session from `wpilib-simulator list --json` to `sessionUrls(session)`. Use `ntUrl` as the NetworkTables base URL or pass `halSimUrl` to `SimClient.connect({ url: halSimUrl })`.
+
+In desktop DogLog Studio, choose **Watch simulator session** to see live data. Connect controls only when you're ready to take over. Disconnect controls before sending more CLI commands.
+
 ### Drive the simulator from the command line
 
 ```sh
@@ -99,7 +120,7 @@ Add the server to your agent's MCP configuration:
 }
 ```
 
-Pass `--url` after `mcp` when the simulator isn't at `ws://localhost:3300/wpilibws`.
+Use `mcp --session physics` to follow a named session across restarts, or `mcp --url <url>` to connect to a specific simulator.
 
 ### Install the agent skill
 
@@ -118,11 +139,11 @@ An [API report](etc/wpilib-simulator.api.md) is generated from the source automa
 
 ### CLI and MCP behavior
 
-- Each command connects, does its work, and disconnects. Commands don't disable the robot when they exit, so the robot stays enabled until you run `disable`.
+- Each robot command connects, does its work, and disconnects. Commands don't disable the robot when they exit, so the robot stays enabled until you run `disable`.
 - When another client is connected, a command retries for 3 seconds before failing, so short commands can run back to back.
-- Every command takes `--url`, which defaults to `ws://localhost:3300/wpilibws`, and `--json`. `watch --json` prints one JSON object per line.
+- Robot commands accept `--url` to bypass session discovery. Without a selected session or URL, they connect to `ws://localhost:3300/wpilibws`. `watch --json` prints one JSON object per line.
 - `devices` decides whether a solenoid is initialized from its PCM, since the server doesn't send `<init` for solenoids.
-- The MCP server has tools for the all CLI commands (excluding `mcp`), with the same parameters in camelCase. It connects to the URL passed to `mcp --url`, and `watch` returns up to 1,000 messages.
+- The MCP server exposes the robot commands with parameters in camelCase. `watch` returns up to 1,000 messages.
 
 ### Errors
 

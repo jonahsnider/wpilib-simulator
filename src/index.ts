@@ -13,3 +13,4 @@ export {
 	type WpilibDataMap,
 	type WpilibVersion,
 } from './sim-client.ts';
+export { sessionUrls, type SimulatorSession } from './session.ts';

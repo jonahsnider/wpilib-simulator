@@ -12,12 +12,14 @@ Use the globally installed `wpilib-simulator` if available, or run `npx wpilib-s
 
 ## Start the simulation
 
-`wpilib-simulator` needs a running simulation server before it'll work. Run it in the background and leave it running while you send commands.
+For a Java robot, run `wpilib-simulator --session physics start` in the robot's Gradle project. Choose a unique name for your task. Set `WPILIB_SIMULATOR_SESSION=physics` for subsequent commands or pass `-s physics` to each one. Run `wpilib-simulator list --all` to see sessions across worktrees. When finished, run `wpilib-simulator -s physics stop`. Leave other sessions running.
 
-- Java and C++: in `build.gradle`, set `wpi.sim.addWebsocketsServer().defaultEnabled = true` and `wpi.sim.addGui().defaultEnabled = false`, then run `./gradlew simulateJava` (or `simulateNative` for C++).
+To start a simulator manually, use the commands below.
+
+- Java and C++: in `build.gradle`, set `wpi.sim.addWebsocketsServer().defaultEnabled = true` and `wpi.sim.addGui().defaultEnabled = false`, then run `./gradlew run` for Java 2027, `./gradlew simulateJava` for Java 2026, or `./gradlew simulateNative` for C++.
 - RobotPy: `robotpy sim --ws-server --nogui`.
 
-Turn off the simulation GUI, because it overwrites joystick inputs. The server listens on `ws://localhost:3300/wpilibws`. If you are using a different port, pass `--url` to every command, ex. when `HALSIMWS_PORT` is set.
+Turn off the simulation GUI, because it overwrites joystick inputs. A manually started server listens on `ws://localhost:3300/wpilibws`. If you are using a different port, pass `--url` to every command, ex. when `HALSIMWS_PORT` is set.
 
 ## Drive the robot
 

@@ -23,6 +23,12 @@ export type PovDirection = 'centered' | 'up' | 'right-up' | 'right' | 'right-dow
 export type RobotMode = 'autonomous' | 'teleoperated' | 'utility';
 
 // @public
+export function sessionUrls(session: SimulatorSession): {
+    ntUrl: string;
+    halSimUrl: string;
+};
+
+// @public
 export class SimClient implements AsyncDisposable {
     // (undocumented)
     [Symbol.asyncDispose](): Promise<void>;
@@ -74,6 +80,18 @@ export interface SimMessage {
     readonly device: string;
     // (undocumented)
     readonly type: string;
+}
+
+// @public
+export interface SimulatorSession {
+    // (undocumented)
+    readonly halSimPort: number;
+    readonly id: string;
+    // (undocumented)
+    readonly name: string;
+    // (undocumented)
+    readonly ntPort: number;
+    readonly project: string;
 }
 
 // @public

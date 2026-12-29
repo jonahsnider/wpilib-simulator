@@ -78,6 +78,7 @@ export const diagnostics = defineDiagnostics({
 			why: (p: { parameter: string; problem: string }) => `Invalid ${p.parameter}: ${p.problem}`,
 			fix: (p: { parameter: string; description: string }) => `Pass ${p.parameter} as described: ${p.description}.`,
 		},
+		SIM_L0011: { why: (p: { message: string }) => p.message },
 		SIM_L0010: {
 			why: (p: { message: string }) => `Unexpected error: ${p.message}`,
 			fix: `This is a bug in wpilib-simulator. Report it at ${ISSUES_URL} with the command you ran.`,

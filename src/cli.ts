@@ -7,12 +7,44 @@ import { Argument, CliConfig, Command, Flag, GlobalFlag } from 'effect/cli';
 import { Diagnostic, formatDiagnostic } from 'nostics';
 import packageJson from '../package.json' with { type: 'json' };
 import { DEFAULT_URL, operations, type Operation, type OperationContext } from './cli/operations.ts';
+import { list, start, stop, supervise, target, type Session } from './cli/sessions.ts';
 import { diagnostics } from './diagnostics.ts';
 
 const urlFlag = Flag.String('url').pipe(
-	Flag.withDefault(DEFAULT_URL),
-	Flag.withDescription(`WebSocket URL of the simulator. Defaults to ${DEFAULT_URL}`),
+	Flag.optional,
+	Flag.withDescription(`Connect directly to a simulator, for example ${DEFAULT_URL}`),
 );
+
+const root = Command.make('wpilib-simulator').pipe(
+	Command.withSharedFlags({
+		session: Flag.String('session').pipe(
+			Flag.withAlias('s'),
+			Flag.withDescription('Session name in this project. Defaults to WPILIB_SIMULATOR_SESSION, then "default".'),
+			Flag.optional,
+		),
+	}),
+);
+
+function sessionEffect<A>(task: () => Promise<A>) {
+	return Effect.tryPromise({
+		try: task,
+		catch: (error) => diagnostics.SIM_L0011({ message: error instanceof Error ? error.message : String(error) }),
+	});
+}
+
+function sessionTask<A>(task: () => Promise<A>, json: boolean) {
+	return sessionEffect(task).pipe(Effect.catch((error) => reportError(error, json)));
+}
+
+function endpoint(url: Option.Option<string>, json: boolean) {
+	return Effect.gen(function* () {
+		const { session } = yield* root;
+		return yield* sessionTask(
+			() => target(Option.getOrUndefined(session), Option.getOrUndefined(url), DEFAULT_URL),
+			json,
+		);
+	});
+}
 
 // `Operation` erases its schemas' types, so restore that they need no services to decode or encode.
 function struct(fields: Schema.Struct.Fields) {
@@ -89,6 +121,7 @@ function toCommand(op: Operation) {
 
 	return Command.make(op.name, config, ({ url, json, ...values }) =>
 		Effect.gen(function* () {
+			const address = yield* endpoint(url as Option.Option<string>, json as boolean);
 			const input: Record<string, unknown> = {};
 			for (const [name, value] of Object.entries(values)) {
 				const unwrapped = Option.isOption(value) ? Option.getOrUndefined(value) : value;
@@ -100,7 +133,7 @@ function toCommand(op: Operation) {
 				console.log(json ? JSON.stringify(value) : format(value as never));
 			const result = yield* Effect.suspend(() => validate(op, input)).pipe(
 				Effect.flatMap((params) =>
-					runOperation(op, url as string, params, op.formatMessage && ((message) => print(message, op.formatMessage!))),
+					runOperation(op, address, params, op.formatMessage && ((message) => print(message, op.formatMessage!))),
 				),
 				Effect.catch((diagnostic) => reportError(diagnostic, json as boolean)),
 			);
@@ -193,7 +226,7 @@ function fromCliValue(ast: SchemaAST.AST, value: unknown): unknown {
 	return value;
 }
 
-function mcpServer(url: string) {
+function mcpServer(name: string | undefined, url: string | undefined) {
 	const tools = operations.map((op) => {
 		const tool = Tool.make(op.name, {
 			description: op.description,
@@ -212,7 +245,11 @@ function mcpServer(url: string) {
 		Object.fromEntries(
 			operations.map((op) => [
 				op.name,
-				(params: unknown) => runOperation(op, url, params).pipe(Effect.mapError(toErrorJson)),
+				(params: unknown) =>
+					sessionEffect(() => target(name, url, DEFAULT_URL)).pipe(
+						Effect.flatMap((address) => runOperation(op, address, params)),
+						Effect.mapError(toErrorJson),
+					),
 			]),
 		) as never,
 	);
@@ -224,13 +261,54 @@ function mcpServer(url: string) {
 	});
 }
 
-const mcp = Command.make('mcp', { url: urlFlag }, ({ url }) => Layer.launch(mcpServer(url))).pipe(
-	Command.withDescription('Start an MCP server on stdio with a tool for each command'),
-);
+const mcp = Command.make('mcp', { url: urlFlag }, ({ url }) =>
+	Effect.gen(function* () {
+		const { session } = yield* root;
+		return yield* Layer.launch(mcpServer(Option.getOrUndefined(session), Option.getOrUndefined(url)));
+	}),
+).pipe(Command.withDescription('Start an MCP server on stdio with tools to inspect and drive the robot'));
 
-const app = Command.make('wpilib-simulator').pipe(
+const jsonFlag = Flag.Boolean('json').pipe(Flag.withDefault(false), Flag.withDescription('Print JSON instead of text'));
+function describeSession(s: Session) {
+	return `${s.name}  ${s.project}  NT ${s.ntPort}  HALSim ${s.halSimPort}`;
+}
+const lifecycle = (['start', 'stop'] as const).map((action) =>
+	Command.make(action, { json: jsonFlag }, ({ json }) =>
+		Effect.gen(function* () {
+			const { session } = yield* root;
+			const name = Option.getOrUndefined(session) ?? process.env.WPILIB_SIMULATOR_SESSION ?? 'default';
+			if (action === 'start') {
+				const result = yield* sessionTask(() => start(name), json);
+				console.log(json ? JSON.stringify(result) : describeSession(result));
+			} else {
+				yield* sessionTask(() => stop(name), json);
+				console.log(json ? JSON.stringify({ name }) : 'Stopped ' + name);
+			}
+		}),
+	).pipe(
+		Command.withDescription(
+			action === 'start' ? 'Start a Java robot simulation in the background' : 'Stop a simulation started by this CLI',
+		),
+	),
+);
+const listCommand = Command.make(
+	'list',
+	{
+		json: jsonFlag,
+		all: Flag.Boolean('all').pipe(
+			Flag.withDefault(false),
+			Flag.withDescription('Include other projects and worktrees'),
+		),
+	},
+	({ json, all }) =>
+		Effect.gen(function* () {
+			const sessions = yield* sessionTask(() => list(all), json);
+			console.log(json ? JSON.stringify(sessions) : sessions.map(describeSession).join('\n') || 'No running sessions.');
+		}),
+).pipe(Command.withDescription('List simulator sessions in this project'));
+const app = root.pipe(
 	Command.withDescription("Drive a simulated WPILib robot over the simulator's WebSocket API"),
-	Command.withSubcommands([...operations.map(toCommand), mcp]),
+	Command.withSubcommands([...lifecycle, listCommand, ...operations.map(toCommand), mcp]),
 );
 
 // Exit quietly when the reader closes the pipe early, ex. `watch | head`.
@@ -239,12 +317,18 @@ process.stdout.on('error', (error: NodeJS.ErrnoException) => {
 	process.exit(0);
 });
 
-Command.run(app, { version: packageJson.version }).pipe(
-	Effect.provide(
-		Layer.mergeAll(
-			NodeServices.layer,
-			CliConfig.layer({ builtIns: [GlobalFlag.Help, GlobalFlag.Version, GlobalFlag.Completions] }),
+if (process.send && process.argv[2] === '__session') {
+	void supervise(process.argv[3]!).catch((error) => {
+		if (process.connected) process.send?.({ error: error instanceof Error ? error.message : String(error) });
+	});
+} else {
+	Command.run(app, { version: packageJson.version }).pipe(
+		Effect.provide(
+			Layer.mergeAll(
+				NodeServices.layer,
+				CliConfig.layer({ builtIns: [GlobalFlag.Help, GlobalFlag.Version, GlobalFlag.Completions] }),
+			),
 		),
-	),
-	NodeRuntime.runMain,
-);
+		NodeRuntime.runMain,
+	);
+}
