@@ -3,3 +3,6 @@ catalog:
   vite-plus: 1.12.0
 overrides:
   vite@*: 'catalog:'
+permissions:
+  nostics:
+    skills: false
