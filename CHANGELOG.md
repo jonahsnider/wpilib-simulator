@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/jonahsnider/wpilib-simulator/compare/v1.0.1...v1.1.0) (2026-12-29)
+
+
+### Features
+
+* run and control named Java simulator sessions ([94e0a23](https://github.com/jonahsnider/wpilib-simulator/commit/94e0a23c83ee5d7b31c0dc1a16cf88175f54c994))
+
 ## [1.0.1](https://github.com/jonahsnider/wpilib-simulator/compare/v1.0.0...v1.0.1) (2026-12-04)
 
 
