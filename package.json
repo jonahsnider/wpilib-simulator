@@ -57,7 +57,7 @@
 	},
 	"devDependencies": {
 		"@effect/platform-node": "4.2.2",
-		"@microsoft/api-extractor": "7.61.2",
+		"@microsoft/api-extractor": "7.61.3",
 		"@types/node": "26.6.12",
 		"@typescript/native-preview": "7.0.0-dev.20260707.2",
 		"effect": "4.2.2",
